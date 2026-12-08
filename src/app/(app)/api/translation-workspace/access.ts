@@ -105,25 +105,53 @@ export async function readPages<T extends { id: string }>(read: (after: string |
   }
 }
 
-interface BookRow { id: string; title: string | null; author: string | null; source_language: string | null; processing_status: string | null; series_id?: string | null; volume_number?: number | null }
+interface BookRow { id: string; title: string | null; author: string | null; source_language: string | null; processing_status: string | null; processing_progress?: number | null; series_id?: string | null; volume_number?: number | null }
 
 export async function ownedBooks(session: WorkspaceSession): Promise<WorkspaceBook[]> {
-  const load = (withSeries: boolean) => readPages<BookRow>((after) => {
-    const columns = withSeries ? 'id,title,author,source_language,processing_status,series_id,volume_number' : 'id,title,author,source_language,processing_status'
+  const load = (withSeries: boolean, withProgress: boolean) => readPages<BookRow>((after) => {
+    const columns = [
+      'id,title,author,source_language,processing_status',
+      ...(withProgress ? ['processing_progress'] : []),
+      ...(withSeries ? ['series_id,volume_number'] : []),
+    ].join(',')
     let q = session.db.from('books').select(columns).eq('user_id', session.userId).order('id').limit(pageSize)
     if (after) q = q.gt('id', after)
     return q.returns<BookRow[]>()
   })
   let books
-  try { books = await load(true) } catch (error) {
+  try { books = await load(true, true) } catch (error) {
     if (!isSchemaMissing(error)) throw error
-    books = await load(false)
+    try { books = await load(true, false) } catch (withoutProgressError) {
+      if (!isSchemaMissing(withoutProgressError)) throw withoutProgressError
+      try { books = await load(false, true) } catch (legacyError) {
+        if (!isSchemaMissing(legacyError)) throw legacyError
+        books = await load(false, false)
+      }
+    }
   }
+  const failedBookIds = books.filter(book => book.processing_status === 'error').map(book => book.id)
+  const errors = await ownedBookProcessingErrors(session.userId, failedBookIds)
   return books.map(b => ({
     id: b.id, title: b.title || 'Без названия', author: b.author,
     sourceLanguage: b.source_language, processingStatus: b.processing_status,
+    processingError: errors.get(b.id) ?? null, processingProgress: b.processing_progress ?? null,
     seriesId: b.series_id ?? null, volumeNumber: b.volume_number ?? null,
   }))
+}
+
+async function ownedBookProcessingErrors(userId: string, bookIds: string[]): Promise<Map<string, string>> {
+  const db = reportingDatabase()
+  if (!db || !bookIds.length) return new Map()
+  try {
+    const { data, error } = await db.from('book_processing_errors')
+      .select('book_id,message').eq('user_id', userId).in('book_id', bookIds).limit(1000)
+    if (error || !data) return new Map()
+    return new Map(data.map((row: { book_id: string; message: string }) => [row.book_id, row.message]))
+  } catch {
+    // Error diagnostics are an enhancement; keep project books available if the
+    // optional service-role reporting connection is not configured.
+    return new Map()
+  }
 }
 
 export function isSchemaMissing(error: unknown) {

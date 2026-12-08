@@ -4,6 +4,8 @@ export interface WorkspaceBook {
   author: string | null
   sourceLanguage: string | null
   processingStatus: string | null
+  processingError?: string | null
+  processingProgress?: number | null
   seriesId: string | null
   volumeNumber: number | null
   projectId?: string | null
