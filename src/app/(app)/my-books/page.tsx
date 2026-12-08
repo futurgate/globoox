@@ -184,6 +184,7 @@ function LibraryContent({ scopeKey, auth }: { scopeKey: string; auth: ReturnType
             kind: event.phase === 'error' ? 'error' : 'warning',
             title: event.phase === 'error' ? event.issue === 'upload_rejected' ? 'Upload was rejected' : 'Unable to process this book'
               : event.issue === 'auth_required' ? 'Sign in to check your upload' : event.issue === 'forbidden' ? 'You do not have access to this book' : 'Unable to confirm book readiness',
+            description: event.phase === 'error' ? event.error : undefined,
             action: { label: event.phase === 'error' ? 'Upload again' : event.issue === 'auth_required' ? 'Sign in' : event.issue === 'forbidden' ? 'Refresh' : event.jobId && event.issue !== 'job_not_found' ? 'Check status' : 'Review upload', onClick: recover },
           });
         }
