@@ -37,7 +37,7 @@ export async function proxyCatalog(request: Request): Promise<Response> {
     if (value) headers.set(name, value)
   }
   const url = new URL(request.url)
-  const signal = AbortSignal.any([request.signal, AbortSignal.timeout(8000)])
+  const signal = AbortSignal.any([request.signal, AbortSignal.timeout(20000)])
   try {
     const body = request.method === 'POST' ? await readActivityBody(request, signal) : undefined
     const response = await fetch(`${backend.replace(/\/$/, '')}${url.pathname}${url.search}`, {

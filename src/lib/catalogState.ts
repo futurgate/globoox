@@ -4,7 +4,10 @@ import type { CatalogCacheEntry } from './catalogCache'
 import { beginCatalogValidation, confirmCatalog, hasFreshCatalogConfirmation, hasFreshCatalogReceipt, invalidateCatalogConfirmation } from './catalogFreshness'
 
 // One bounded budget for identity, reading acknowledgements and the manifest.
-export const CATALOG_REFRESH_TIMEOUT_MS = 5_000
+// A cold backend request includes session verification, an optional activity
+// acknowledgement, the catalog RPC, and the same-origin proxy hop. Five seconds
+// caused false offline failures for new users before any catalog data existed.
+export const CATALOG_REFRESH_TIMEOUT_MS = 15_000
 // Reading activity is best-effort; cap its own slice so a stuck or slow flush
 // cannot consume the whole refresh budget and sink the manifest load.
 export const CATALOG_ACTIVITY_FLUSH_BUDGET_MS = 2_500

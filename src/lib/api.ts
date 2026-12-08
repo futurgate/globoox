@@ -2177,7 +2177,9 @@ export interface BookJobResult {
   orderConfirmed: boolean
 }
 
-/** One deadline covers requests, response bodies and polling intervals. Manual retry uses the same job ID. */
+const JOB_STATUS_REQUEST_TIMEOUT_MS = 30_000
+
+/** Poll until the job reaches a terminal state; bound each status request independently. */
 export async function waitForBookJob(
   jobId: string,
   signal?: AbortSignal,
@@ -2188,22 +2190,38 @@ export async function waitForBookJob(
   const abort = () => controller.abort(signal?.reason)
   signal?.addEventListener('abort', abort, { once: true })
   if (signal?.aborted) abort()
-  const deadline = setTimeout(() => controller.abort(new Error('Checking book readiness timed out. Check status to continue.')), 5 * 60 * 1000)
   let interval: ReturnType<typeof setTimeout> | undefined
+  let statusRequestTimedOut = false
   let latestBook: UploadBookSnapshot | undefined
   const readyResult = (): BookJobResult | undefined => latestBook?.processing_status === 'ready' && typeof latestBook.id === 'string' && latestBook.id.trim()
     ? { bookId: latestBook.id, chapterCount: 0, book: latestBook, orderConfirmed: false } : undefined
-  const interrupted = <T,>(operation: Promise<T>): Promise<T> => new Promise((resolve, reject) => {
-    const stopped = () => { cleanup(); reject(controller.signal.reason) }
-    const cleanup = () => controller.signal.removeEventListener('abort', stopped)
-    controller.signal.addEventListener('abort', stopped, { once: true })
-    if (controller.signal.aborted) stopped()
+  const interrupted = <T,>(operation: Promise<T>, abortSignal = controller.signal): Promise<T> => new Promise((resolve, reject) => {
+    const stopped = () => { cleanup(); reject(abortSignal.reason) }
+    const cleanup = () => abortSignal.removeEventListener('abort', stopped)
+    abortSignal.addEventListener('abort', stopped, { once: true })
+    if (abortSignal.aborted) stopped()
     operation.then(value => { cleanup(); resolve(value) }, error => { cleanup(); reject(error) })
   })
   try {
     while (true) {
       controller.signal.throwIfAborted()
-      const status = await interrupted(getJobStatus(jobId, controller.signal))
+      const requestController = new AbortController()
+      const abortRequest = () => requestController.abort(controller.signal.reason)
+      controller.signal.addEventListener('abort', abortRequest, { once: true })
+      const requestTimeout = setTimeout(
+        () => {
+          statusRequestTimedOut = true
+          requestController.abort(new Error('Job status request timed out'))
+        },
+        JOB_STATUS_REQUEST_TIMEOUT_MS,
+      )
+      let status: JobStatus
+      try {
+        status = await interrupted(getJobStatus(jobId, requestController.signal), requestController.signal)
+      } finally {
+        clearTimeout(requestTimeout)
+        controller.signal.removeEventListener('abort', abortRequest)
+      }
       controller.signal.throwIfAborted()
       if (status.book) { latestBook = status.book; onBook?.(status.book) }
       if (typeof status.progress === 'number' && Number.isFinite(status.progress)) {
@@ -2235,11 +2253,10 @@ export async function waitForBookJob(
     const message = kind === 'auth_required' ? 'Sign in to check this upload.'
       : kind === 'forbidden' ? 'You do not have access to check this upload.'
       : kind === 'job_not_found' ? 'This upload could not be confirmed. Refresh your library before uploading again.'
-      : controller.signal.aborted ? 'Checking book readiness timed out. Check status to continue.'
+      : statusRequestTimedOut ? 'Checking job status timed out. Check status to continue.'
       : 'Could not check whether the book is ready. Check status to continue.'
     throw new BookJobError(kind, message, jobId, latestBook)
   } finally {
-    clearTimeout(deadline)
     clearTimeout(interval)
     signal?.removeEventListener('abort', abort)
   }

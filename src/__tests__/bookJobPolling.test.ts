@@ -83,12 +83,12 @@ describe('queued EPUB polling belongs to the upload lifetime', () => {
   release(json(completed)); await tick(); await vi.advanceTimersByTimeAsync(10_000)
   expect(progress).not.toHaveBeenCalled(); expect(fetcher).toHaveBeenCalledTimes(1)
  })
- it.each(['headers', 'body'])('bounds a hung %s by the same five-minute deadline', async part => {
+ it.each(['headers', 'body'])('bounds a hung %s status request', async part => {
   const never = new Promise<Response>(() => {})
   fetcher.mockImplementation(async () => part === 'headers' ? never : ({ ok: true, status: 200, headers: new Headers(), json: () => never }) as unknown as Response)
   const run = waitForBookJob('hung-' + part)
   const rejected = expect(run).rejects.toThrow('timed out')
-  await vi.advanceTimersByTimeAsync(5 * 60 * 1000)
+  await vi.advanceTimersByTimeAsync(30_000)
   await rejected
   expect(fetcher).toHaveBeenCalledTimes(1)
   expect(fetcher.mock.calls[0][1]?.signal?.aborted).toBe(true)
@@ -162,6 +162,6 @@ describe('upload outcomes separate unavailable status from confirmed processing 
     .mockReturnValueOnce(new Promise(() => {}))
   const run = waitForBookJob('timeout-with-metadata')
   const rejection = expect(run).rejects.toMatchObject({ kind: 'status_unknown', book, jobId: 'timeout-with-metadata' })
-  await vi.advanceTimersByTimeAsync(300000); await rejection
+  await vi.advanceTimersByTimeAsync(32_000); await rejection
  })
 })

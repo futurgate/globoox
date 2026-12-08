@@ -7,6 +7,7 @@ import Link from 'next/link';
 import { usePathname, useRouter, useSearchParams } from 'next/navigation';
 import { Archive, BookOpen, ChevronRight, FolderInput, Layers3, ListOrdered, Play, SlidersHorizontal, Upload, X } from 'lucide-react';
 import { StudioEntityMenu } from './StudioEntityMenu';
+import BookImportStatus from './BookImportStatus';
 import { PendingText, RefreshButton } from './RequestFeedback';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
@@ -309,7 +310,8 @@ export default function ProjectWorkspace({ data, project, refresh, section = '' 
                   const state = statusByBook.get(book.id);
                   return <tr key={book.id} className="border-t align-middle">
                     <td><Link className="block break-words font-medium hover:underline" href={targets[(book.sourceLanguage || 'RU').toUpperCase()]?.includes(lang) ? bookTranslationPath(book.id,lang) : bookPath(book.id)}>{!showArchive && (index+1)+'. '}{book.title}</Link>
-                      <small className="pt-muted">{book.processingStatus && book.processingStatus !== 'ready' ? processingLabel[book.processingStatus] || book.processingStatus : book.author}</small></td>
+                      <small className="pt-muted">{book.processingStatus && book.processingStatus !== 'ready' ? processingLabel[book.processingStatus] || book.processingStatus : book.author}</small>
+                      <BookImportStatus bookId={book.id} status={book.processingStatus} processingError={book.processingError} processingProgress={book.processingProgress}/></td>
                     {!showArchive && <><td><StageLabel book={book} lang={lang} stage="glossary" state={state?.glossary}
                       waiting={state?.glossary.waitingForBookId ? 'Ждёт глоссарий «' + (bookNames.get(state.glossary.waitingForBookId) || 'предыдущая книга') + '»' : undefined}/></td>
                       <td><StageLabel book={book} lang={lang} stage="translate" state={state?.translate}
