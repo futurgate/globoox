@@ -227,13 +227,21 @@ export default function SeriesWorkspace({ series, role, books, ownerId }: {
                 <p className="text-sm text-[var(--app-text-muted)]">{[book.author, status && processingLabel[status], v?.liveness && liveness[v.liveness]].filter(Boolean).join(' · ')}</p>
               </div><ChevronRight size={16} aria-hidden />
             </Link>
-            {v?.glossary?.map((g) => <div key={g.language} className="mt-2 flex flex-wrap items-center gap-2 text-sm"><span>Словарь {g.language} · {glossaryStates[g.status] ?? g.status} · {g.chaptersDone}/{g.chaptersTotal} глав{g.frozen ? ' · зафиксирован' : ''}</span>
-              {(g.status === 'error' || (v.liveness === 'stalled' && g.status === 'building')) && <Button size="sm" variant="outline" disabled={working} onClick={() => void operate('restart', book.id, 'step0', g.language)}>Продолжить словарь</Button>}
-            </div>)}
-            {v?.translations.map((t) => <div key={t.language} className="mt-2 flex flex-wrap items-center gap-2 text-sm"><span>Перевод {t.language} · {t.doneChapters}/{t.totalChapters} глав{t.errorChapters > 0 ? ' · ошибок: ' + t.errorChapters : ''}</span>
+            {v?.glossary?.map((g) => {
+              const canRestart = admin && (g.status === 'error' || (v.liveness === 'stalled' && g.status === 'building'));
+              return <div key={g.language} className="mt-2 flex flex-wrap items-center gap-2 text-sm"><span>Словарь {g.language} · {glossaryStates[g.status] ?? g.status} · {g.chaptersDone}/{g.chaptersTotal} глав{g.frozen ? ' · зафиксирован' : ''}</span>
+                {canRestart && <><Button size="sm" variant="outline" disabled={working} onClick={() => void operate('restart', book.id, 'step0', g.language)}>Перезапустить этап</Button>
+                  <span className="text-xs text-[var(--app-text-muted)]">Продолжится с сохранённого места, не с начала.</span></>}
+              </div>;
+            })}
+            {v?.translations.map((t) => {
+              const canRestart = admin && t.state !== 'complete' && (t.errorChapters > 0 || (t.state === 'partial' && v.liveness === 'stalled'));
+              return <div key={t.language} className="mt-2 flex flex-wrap items-center gap-2 text-sm"><span>Перевод {t.language} · {t.doneChapters}/{t.totalChapters} глав{t.errorChapters > 0 ? ' · ошибок: ' + t.errorChapters : ''}</span>
               {t.state === 'complete' && <Button size="sm" variant="outline" asChild><Link href={bookPath(book.id) + '/translations/' + encodeURIComponent(t.language) + '/editions'}>Обложка и EPUB</Link></Button>}
-              {t.state !== 'complete' && (t.errorChapters > 0 || (t.state === 'partial' && v.liveness === 'stalled')) && <Button size="sm" variant="outline" disabled={working} onClick={() => void operate('restart', book.id, 'translate', t.language)}>Продолжить перевод</Button>}
-            </div>)}
+              {canRestart && <><Button size="sm" variant="outline" disabled={working} onClick={() => void operate('restart', book.id, 'translate', t.language)}>Перезапустить этап</Button>
+                <span className="text-xs text-[var(--app-text-muted)]">Продолжится с сохранённого места, не с начала.</span></>}
+              </div>;
+            })}
           </div>;
         })}
       </Card>
