@@ -1,4 +1,4 @@
-import { bodyObject, checkId, ownedBooks, reportingDatabase, requireAdmin, requireOwnedSeries, upstream, workspaceRoute, WorkspaceError, type WorkspaceSession } from '../../../access'
+import { bodyObject, checkId, readPages, requireAdmin, requireOwnedSeries, upstream, workspaceRoute, WorkspaceError, type WorkspaceSession } from '../../../access'
 
 export const dynamic = 'force-dynamic'
 export const maxDuration = 300
@@ -6,20 +6,20 @@ type Context = { params: Promise<{ seriesId: string; action: string }> }
 
 async function seriesDetail(request: Request, session: WorkspaceSession, seriesId: string) {
   await requireOwnedSeries(session, seriesId)
-  const [books, result] = await Promise.all([
-    ownedBooks(session),
+  const [bookIds, result] = await Promise.all([
+    readPages<{ id: string }>(after => {
+      let query = session.db.from('books').select('id').eq('user_id', session.userId).eq('series_id', seriesId).order('id').limit(500)
+      if (after) query = query.gt('id', after)
+      return query.returns<{ id: string }[]>()
+    }).catch(() => { throw new WorkspaceError(503, 'Не удалось проверить состав серии') }),
     upstream(request, session, `/api/series/${seriesId}`),
   ])
   if (!result.ok) throw new WorkspaceError(result.status, 'Не удалось получить состав серии')
   const detail = await result.json()
   if (detail?.id !== seriesId || !Array.isArray(detail.volumes)) throw new WorkspaceError(502, 'Не удалось проверить состав серии')
-  const own = new Set(books.filter(b => b.seriesId === seriesId).map(b => b.id))
+  const own = new Set(bookIds.map(book => book.id))
   const volumes = new Set<string>(detail.volumes.map((v: { bookId: string }) => v.bookId))
-  const db = reportingDatabase()
-  const actual = db ? await db.from('books').select('id', { count: 'exact', head: true }).eq('series_id', seriesId) : null
-  if (actual?.error) throw new WorkspaceError(503, 'Не удалось подтвердить принадлежность всех томов')
-  if (volumes.size !== detail.volumes.length || [...volumes].some(id => !own.has(id)) || volumes.size !== own.size
-    || (actual ? actual.count !== own.size : volumes.size >= 1000)) {
+  if (volumes.size !== detail.volumes.length || [...volumes].some(id => !own.has(id)) || volumes.size !== own.size) {
     throw new WorkspaceError(409, 'Не удалось подтвердить принадлежность всех томов')
   }
   // The upstream gate is a process-global metric, not the owner's workload.

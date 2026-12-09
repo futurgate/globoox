@@ -100,7 +100,7 @@ export default function SeriesWorkspace({ series, role, books, ownerId }: {
     const interval = setInterval(() => {
       if (Date.now() >= followUntil && followUntil) setFollowUntil(0);
       if (document.visibilityState === 'visible') void load();
-    }, 7000);
+    }, 15000);
     return () => clearInterval(interval);
   }, [running, admin, followUntil, load]);
 
