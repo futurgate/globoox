@@ -1,6 +1,7 @@
 import { sha256 } from 'js-sha256'
 import { getShareToken } from './api'
 import { createClient } from './supabase/client'
+import { hasExplicitAnalyticsOptOut } from './cookieConsent'
 import { CatalogError, validateCatalogManifest, type CatalogContext, type CatalogManifest } from './catalogTypes'
 
 export { CatalogError, catalogItemToApiBook } from './catalogTypes'
@@ -38,9 +39,11 @@ export function catalogContextHint(userId: string | null): CatalogContext {
   const guestId = getCatalogGuestId()
   const shareToken = currentShareToken()
   const actor = userId ? `user:${userId}` : `guest:${guestId}`
+  const headers: Record<string, string> = { 'X-Catalog-User': userId ?? 'guest', 'X-Catalog-Guest': guestId }
+  if (hasExplicitAnalyticsOptOut()) headers['X-Product-Analytics'] = 'denied'
   return {
     scopeKey: `${actor}::${sha256(shareToken ?? '')}`, userId, guestId, shareToken,
-    headers: { 'X-Catalog-User': userId ?? 'guest', 'X-Catalog-Guest': guestId },
+    headers,
   }
 }
 

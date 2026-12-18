@@ -1,7 +1,6 @@
 import posthog from 'posthog-js'
 import * as Sentry from '@sentry/nextjs'
-import { hasFreshAnalyticsConsent } from '@/lib/cookieConsent'
-import { isLandingConsentPath } from '@/lib/landingConsentPath'
+import { hasExplicitAnalyticsOptOut } from '@/lib/cookieConsent'
 import { isPrototypePath } from '@/lib/prototypePath'
 
 import { workspaceBase } from '@/lib/translationWorkspacePath'
@@ -17,16 +16,17 @@ if (!skipsAnalytics(window.location.pathname)) {
     person_profiles: 'always',
     before_send: (event) => {
       if (skipsAnalytics(window.location.pathname)) return null
-      if (
-        isLandingConsentPath(window.location.pathname)
-        && !hasFreshAnalyticsConsent()
-      ) {
+      if (hasExplicitAnalyticsOptOut()) {
         return null
       }
 
       return event
     },
   })
+  // Clear any SDK-level opt-out whose consent record has since expired. The
+  // stored explicit choice remains authoritative while it is fresh.
+  if (hasExplicitAnalyticsOptOut()) posthog.opt_out_capturing()
+  else posthog.opt_in_capturing()
 }
 
 export const onRouterTransitionStart = Sentry.captureRouterTransitionStart

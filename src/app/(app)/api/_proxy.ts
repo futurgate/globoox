@@ -53,6 +53,15 @@ export async function proxyToBackend(request: Request, expectedReadingUser?: str
   if (identity) {
     headers['Authorization'] = `Bearer ${identity.token}`
   }
+  // The first-party consent cookie covers all API callers, including direct
+  // fetches that do not add an analytics header. Absence means default on.
+  const cookieConsent = request.headers.get('cookie')?.split(';')
+    .map(part => part.trim())
+    .find(part => part.startsWith('globoox_cookie_consent='))
+    ?.slice('globoox_cookie_consent='.length)
+  if (request.headers.get('x-product-analytics') === 'denied' || cookieConsent === 'necessary') {
+    headers['x-product-analytics'] = 'denied'
+  }
 
   // Derive the target URL from the incoming request path + query
   const { pathname, search } = new URL(request.url)
