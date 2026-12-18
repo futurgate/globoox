@@ -9,16 +9,15 @@ import s from './EditorialLanding.module.css';
 
 const subscribe = () => () => {};
 
-// Reuse the existing consent contract with an isolated presentation. The shared
-// before_send gate recognizes this new route before client hydration.
+// Reuse the shared analytics choice with an isolated presentation.
 export default function EditorialConsent() {
   const { messages } = useEditorialLocale();
   const hydrated = useSyncExternalStore(subscribe, () => true, () => false);
   const [sessionChoice, setSessionChoice] = useState<CookieConsentChoice | null>(null);
   const choice = sessionChoice ?? (hydrated ? readCookieConsent() : null);
   useEffect(() => {
-    if (choice === 'accepted') posthog.opt_in_capturing();
-    else posthog.opt_out_capturing();
+    if (choice === 'necessary') posthog.opt_out_capturing();
+    else posthog.opt_in_capturing();
   }, [choice]);
   const choose = (value: CookieConsentChoice) => {
     try { saveCookieConsent(value); } catch { /* Keep the choice for this session. */ }

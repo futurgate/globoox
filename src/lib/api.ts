@@ -2,6 +2,7 @@ import { trackApiRequest, trackTranslateStreamClient } from './posthog'
 import { setCachedBookMeta } from './contentCache'
 import { createReadingPositionWriter } from './readingPositionWriter'
 import { getShareToken } from './shareNavigation'
+import { hasExplicitAnalyticsOptOut } from './cookieConsent'
 export { getShareToken } from './shareNavigation'
 
 // In browser we must call local Next.js API routes (/api/*), so auth can be injected by proxy.
@@ -411,6 +412,9 @@ async function request<T>(path: string, options?: RequestInit, capturedShare?: s
       : { ...(options?.headers || {}) }
 
     const headers = new Headers(baseHeaders as HeadersInit)
+    if (typeof window !== 'undefined' && hasExplicitAnalyticsOptOut()) {
+      headers.set('X-Product-Analytics', 'denied')
+    }
     if (!headers.has('Authorization')) {
       const token = await getBrowserAccessToken()
       if (token) headers.set('Authorization', `Bearer ${token}`)
@@ -1874,7 +1878,10 @@ export async function translateBlocksStreaming(
   try {
     const res = await fetch(`${API_URL}${path}`, {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
+      headers: {
+        'Content-Type': 'application/json',
+        ...(hasExplicitAnalyticsOptOut() ? { 'X-Product-Analytics': 'denied' } : {}),
+      },
       body: JSON.stringify({ lang: lang.toUpperCase(), blockIds, anchorBlockId, direction }),
       signal,
     })

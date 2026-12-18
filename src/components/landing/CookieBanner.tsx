@@ -30,10 +30,10 @@ export function CookieBanner({ messages }: { messages: CookieBannerMessages }) {
     && new URLSearchParams(window.location.search).get('cookie-preview') === '1';
 
   useEffect(() => {
-    if (consent === 'accepted') {
-      posthog.opt_in_capturing();
-    } else {
+    if (consent === 'necessary') {
       posthog.opt_out_capturing();
+    } else {
+      posthog.opt_in_capturing();
     }
   }, [consent]);
 
@@ -44,10 +44,10 @@ export function CookieBanner({ messages }: { messages: CookieBannerMessages }) {
       // Keep the choice for this session even when storage is unavailable.
     }
 
-    if (consent === 'accepted') {
-      posthog.opt_in_capturing();
-    } else {
+    if (consent === 'necessary') {
       posthog.opt_out_capturing();
+    } else {
+      posthog.opt_in_capturing();
     }
 
     setSessionConsent(consent);

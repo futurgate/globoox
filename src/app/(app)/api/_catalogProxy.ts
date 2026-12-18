@@ -36,6 +36,13 @@ export async function proxyCatalog(request: Request): Promise<Response> {
     const value = request.headers.get(name)
     if (value) headers.set(name, value)
   }
+  const cookieConsent = request.headers.get('cookie')?.split(';')
+    .map(part => part.trim())
+    .find(part => part.startsWith('globoox_cookie_consent='))
+    ?.slice('globoox_cookie_consent='.length)
+  if (request.headers.get('x-product-analytics') === 'denied' || cookieConsent === 'necessary') {
+    headers.set('x-product-analytics', 'denied')
+  }
   const url = new URL(request.url)
   const signal = AbortSignal.any([request.signal, AbortSignal.timeout(20000)])
   try {
